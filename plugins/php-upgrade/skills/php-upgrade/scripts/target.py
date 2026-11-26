@@ -8,7 +8,7 @@ import argparse
 from common import OUT, branch, die, ensure_out, save_json, targets, vtuple
 
 ap = argparse.ArgumentParser()
-ap.add_argument("current", help="今のPHPのバージョン（例: 8.2.32 / 7.4）。棚卸し表の「PHP Ver.」の値")
+ap.add_argument("current", help="今のPHPのバージョン（例: 8.2.32 / 7.4）。サーバーの管理画面などで確認した値")
 ap.add_argument("--target", help="移行先のブランチを指定して上書きする（例: 8.3）")
 a = ap.parse_args()
 
