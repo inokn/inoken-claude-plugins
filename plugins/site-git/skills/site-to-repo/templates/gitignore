@@ -1,0 +1,75 @@
+# ===== .gitignore =====
+# ここに書いたファイル・フォルダは Git の記録に入らず、GitHub にも上がりません。
+# パスワードや個人情報が入ったファイルは、必ずここに書いてください。
+#
+# 書き方:
+#   config.php      … その名前のファイル（どのフォルダにあっても）
+#   inc/db.php      … そのファイルだけ
+#   logs/           … フォルダごと（最後に / ）
+#   *.csv           … * は「何でも」
+#   # で始まる行    … メモ（無視されます）
+
+# --- ★このサイト固有のもの（人が書き足す）---
+# DB のパスワード、メール送信の設定、外部サービスのキーを書いたファイル
+# 問い合わせ・注文の控えなど、お客様の情報が入るファイル
+# 例:
+# config.php
+# inc/db.php
+
+
+# --- パスワード・鍵 ---
+wp-config.php
+.env
+.env.*
+.htpasswd
+sftp.json
+.ftpconfig
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
+
+# --- データベース・個人情報が入りやすいもの ---
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.log
+*.ndjson
+*.jsonl
+logs/
+
+# --- バックアップ・圧縮ファイル ---
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.lzh
+*.bak
+*.old
+*.orig
+*~
+backup/
+backups/
+
+# --- WordPress のアップロード画像やキャッシュ（記録に入れたいなら行を消す）---
+wp-content/uploads/
+wp-content/cache/
+wp-content/upgrade/
+
+# --- PC やソフトが自動で作るもの ---
+.DS_Store
+Thumbs.db
+desktop.ini
+# Dreamweaver
+_notes/
+*.LCK
+dwsync.xml

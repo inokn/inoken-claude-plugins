@@ -15,6 +15,11 @@
       "name": "php-upgrade",
       "source": "./plugins/php-upgrade",
       "description": "手元に持ってきたPHPサイト（WordPress含む）を、脆弱性の修正が入ったPHPへ上げられるか点検し、自作コードを直して差分と作業票を出す（Windows / macOS / Linux）"
+    },
+    {
+      "name": "site-git",
+      "source": "./plugins/site-git",
+      "description": "運用中のサイトを、パスワードや個人情報を Claude に見せずに GitHub の非公開リポジトリにし、日々の Git 操作（最新にする・記録・ブランチ・コンフリクト・戻す・本番に上げるファイルの一覧）を日本語の指示で行う（Windows / macOS / Linux）"
     }
   ]
 }
