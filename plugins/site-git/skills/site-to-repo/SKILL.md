@@ -1,6 +1,6 @@
 ---
 name: site-to-repo
-description: "This skill should be used when the user asks to \"このサイトをリポジトリにして\", \"サイトをGitHubに上げて\", \"サイトをGit管理にして\", \"リポジトリ化して\", \"GitHubで管理したい\", \"GitHubにリポジトリを作って\", or wants to turn an existing website folder (downloaded from FTP / a file server) into a private GitHub repository without exposing passwords or personal data."
+description: "This skill should be used when the user asks to \"このサイトをリポジトリにして\", \"サイトをGitHubに上げて\", \"サイトをGit管理にして\", \"リポジトリ化して\", \"GitHubで管理したい\", \"GitHubにリポジトリを作って\", \"ghを入れて\", \"ghを入れてログインして\", \"GitHub CLIを入れて\", \"ghでGitHubにログインして\", or wants to turn an existing website folder (downloaded from FTP / a file server) into a private GitHub repository without exposing passwords or personal data."
 argument-hint: "[GitHub のリポジトリの URL（あれば）]"
 ---
 
@@ -133,6 +133,8 @@ git commit -m "最初の登録（サーバーから取得した時点の状態�
 | ✗ ログインしていない／入っていない | 人に「Claude に作らせるために gh を入れてログインするか、今回はブラウザで作るか」を聞く。gh にするなら **4-A の準備**、ブラウザなら **4-B** |
 
 ### 4-A の準備（PC ごとに1回）
+
+「gh を入れてログインして」とだけ頼まれたときは、フェーズ 1〜3 をせずに、この準備だけを行う（どのフォルダで頼まれてもよい）。
 
 1. 入っていなければ、**人の了承を得てから**入れる。Windows では「変更を許可しますか」が出たら人に「はい」を押してもらう:
 

@@ -1,6 +1,6 @@
 {
   "name": "site-git",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "運用中のサイトを Git / GitHub で管理する。site-to-repo: パスワードや個人情報を Claude に見せずに非公開リポジトリにする。git-daily: 最新にする・記録する・上げる・ブランチ・コンフリクト・戻す・本番に上げるファイルの一覧を、決まりどおりに行う",
   "author": {
     "name": "inoken.ai",
