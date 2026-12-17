@@ -1,6 +1,6 @@
 ---
 name: site-to-repo
-description: "This skill should be used when the user asks to \"このサイトをリポジトリにして\", \"サイトをGitHubに上げて\", \"サイトをGit管理にして\", \"リポジトリ化して\", \"GitHubで管理したい\", or wants to turn an existing website folder (downloaded from FTP / a file server) into a private GitHub repository without exposing passwords or personal data."
+description: "This skill should be used when the user asks to \"このサイトをリポジトリにして\", \"サイトをGitHubに上げて\", \"サイトをGit管理にして\", \"リポジトリ化して\", \"GitHubで管理したい\", \"GitHubにリポジトリを作って\", or wants to turn an existing website folder (downloaded from FTP / a file server) into a private GitHub repository without exposing passwords or personal data."
 argument-hint: "[GitHub のリポジトリの URL（あれば）]"
 ---
 
@@ -24,7 +24,7 @@ FTP やファイルサーバーから手元に持ってきた、運用中のサ�
 - **PC 上の Claude Code 専用**（ターミナル / デスクトップアプリの Code タブ）
 - **カレントディレクトリ＝サイトのルート**（`index.html` / `index.php` がある階層）。違えば、どこがルートか聞いて `cd` する
 - 以降 `$SK` はこのスキルのディレクトリ（スキル読み込み時に表示されるベースディレクトリ）
-- Windows では Claude Code の Bash（Git Bash）で動く。git と curl 以外は使わない
+- Windows では Claude Code の Bash（Git Bash）で動く。git と curl 以外は使わない（gh は任意。入っていれば、リポジトリの作成も Claude が行える）
 
 ```bash
 SK="<このスキルのベースディレクトリ>"
@@ -41,6 +41,9 @@ SK="<このスキルのベースディレクトリ>"
 2. **除外するファイルを中身から推測しない。** 足してよいのは、`run.sh check --add` が見つけたものと、人が名前を挙げたものだけ。ファイルを開いて確かめてから足す、はしない
 3. **`run.sh ok` は人が「問題ない」と言ったファイルにだけ使う。** Claude の判断で ok にしない
 4. **公開（Public）のリポジトリには上げない。** `run.sh remote` で ✓ が出るまで `git push` しない
+   - リポジトリは `run.sh create` でだけ作る（必ず非公開で作る）。`gh repo create` を直接打たない
+   - `gh repo edit --visibility`（公開・非公開の変更）、`gh repo delete`（削除）、`gh repo rename` は使わない。必要なら人に GitHub の画面で行ってもらう
+   - gh のログイン情報（トークン）を表示しない。`gh auth token`、`gh auth status --show-token` は使わない
 5. **サーバーに接続しない。** FTP / SFTP でのアップロード・ダウンロードはしない（人が行う）
 6. **`git push --force`、履歴の書き換え、`.git` の削除をしない。** 必要なら人に説明して任せる
 
@@ -117,13 +120,63 @@ git commit -m "最初の登録（サーバーから取得した時点の状態�
 
 ## フェーズ 4: GitHub に上げる
 
-人に GitHub の画面でリポジトリを作ってもらう（引数で URL を渡されていれば、作成済みか確認するだけ）:
+引数で URL を渡されていれば、作成済みか確認して「上げる」へ進む。
+まだ作っていなければ、gh（GitHub CLI。GitHub 公式のコマンド）の状態を見て作り方を選ぶ:
+
+```bash
+"$SK/scripts/run.sh" gh
+```
+
+| 結果 | 作り方 |
+|---|---|
+| ✓ ログイン済み | **4-A**: Claude が作る |
+| ✗ ログインしていない／入っていない | 人に「Claude に作らせるために gh を入れてログインするか、今回はブラウザで作るか」を聞く。gh にするなら **4-A の準備**、ブラウザなら **4-B** |
+
+### 4-A の準備（PC ごとに1回）
+
+1. 入っていなければ、**人の了承を得てから**入れる。Windows では「変更を許可しますか」が出たら人に「はい」を押してもらう:
+
+   ```bash
+   "$SK/scripts/run.sh" gh-install
+   ```
+
+   「見つかりません」と出たら、Claude のアプリを再起動してもらい、もう一度 `run.sh gh` から
+2. ログインする。**承認されるまで待ち続けるコマンドなので、バックグラウンドで動かす**（Bash の `run_in_background`）。出力に出る8桁のコード（例: `B186-C9FA`）を人に伝える:
+
+   > ブラウザで https://github.com/login/device を開いて、コード `XXXX-XXXX` を入れ、「Authorize」を押してください。2段階認証のスマホが要ります。
+
+   ```bash
+   "$SK/scripts/run.sh" gh-login
+   ```
+
+   人が「できた」と言ったら、出力に「✓ ログインしました」があるか確かめる。15分で期限が切れるので、切れたらもう一度
+3. git の push もこのログインを使う設定まで `gh-login` が行う（ブラウザのログインが二重にならない）
+
+### 4-A: Claude が作る
+
+1. 組織を決める: `run.sh gh` の「入っている組織」が1つならそれ。複数・0なら人に聞く（0なら組織に招待されていない。管理者に確かめてもらう）
+2. 名前を決める: サイトのドメインやフォルダ名から、英小文字とハイフンで案を出し（例: `sample-cafe`）、**人に確かめてから**作る
+3. 作る（必ず非公開。`run.sh create` 以外の方法で作らない）:
+
+```bash
+"$SK/scripts/run.sh" create <組織>/<名前>
+```
+
+- ✓ が出たら、表示された URL で下の「上げる」へ
+- 「すでに同じ名前」→ 別の名前にするか、そのリポジトリを使うかを人に聞く
+- 「作れませんでした」→ 組織でリポジトリを作る権限がない可能性。人に伝えて 4-B に切り替えてよい
+
+### 4-B: 人がブラウザで作る
+
+人に GitHub の画面でリポジトリを作ってもらう:
 
 > GitHub の組織のページで「New repository」を押して、
 > - Repository name: サイトが分かる名前（例: `sample-cafe`）
 > - **Private** を選ぶ
 > - 「Add a README file」などのチェックは**全部外したまま**（空のリポジトリにする）
 > で作成し、表示された URL（`https://github.com/組織名/リポジトリ名.git`）を教えてください。
+
+### 上げる
 
 ```bash
 "$SK/scripts/run.sh" remote <URL>       # ✓ が出るまで push しない

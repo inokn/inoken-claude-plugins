@@ -11,8 +11,12 @@
 #   run.sh check --cached     git add のあとの最終確認（実際に記録されるもの）
 #   run.sh ok <パス>...        人が中身を確認して「問題ない」と判断したファイルを記録する
 #   run.sh remote <URL>       GitHub のリポジトリが公開になっていないか確かめる
+#   run.sh gh                 gh（GitHub CLI）が使えるか（入っているか・ログイン済みか）
+#   run.sh gh-install         gh を入れる（Windows: winget / macOS: brew）。人の了承を得てから
+#   run.sh gh-login           gh で GitHub にログインする（ブラウザで入れるコードを表示して待つ）
+#   run.sh create <組織>/<名前>  gh で非公開リポジトリを作る（公開では作らない）
 #
-# Windows では Claude Code の Bash（Git Bash）で動く。git と curl 以外は使わない。
+# Windows では Claude Code の Bash（Git Bash）で動く。git と curl 以外は使わない（gh は任意）。
 
 set -u
 
@@ -101,7 +105,134 @@ cmd_preflight() {
   local files
   files="$(find . -path ./.git -prune -o -type f -print 2>/dev/null | wc -l | tr -d ' ')"
   echo "  ファイル数: ${files}"
+
+  # gh は任意（リポジトリの作成を Claude に任せるときだけ使う）。無くても進められる
+  gh_state
+  case $? in
+    0) echo "✓ gh: ログイン済み（リポジトリの作成も Claude が行えます）" ;;
+    1) echo "  gh: 入っていますが、GitHub にログインしていません（作成を Claude に任せるなら run.sh gh-login）" ;;
+    *) echo "  gh: 入っていません（リポジトリは人がブラウザで作る。Claude に任せるなら run.sh gh-install）" ;;
+  esac
   return $bad
+}
+
+# ---------------------------------------------------------------- gh
+
+GH=""
+find_gh() {   # PATH に無くても、入れた直後の場所を探す（Windows は再起動まで PATH が古いことがある）
+  GH="$(command -v gh 2>/dev/null || true)"
+  [ -n "$GH" ] && return 0
+  local c
+  for c in "/c/Program Files/GitHub CLI/gh.exe" "/c/Program Files (x86)/GitHub CLI/gh.exe" \
+           "${LOCALAPPDATA:-/nonexistent}/Programs/GitHub CLI/gh.exe" \
+           /opt/homebrew/bin/gh /usr/local/bin/gh; do
+    if [ -x "$c" ]; then GH="$c"; return 0; fi
+  done
+  return 1
+}
+
+gh_state() {   # 0=ログイン済み 1=未ログイン 2=入っていない
+  find_gh || return 2
+  "$GH" auth status -h github.com >/dev/null 2>&1 && return 0
+  return 1
+}
+
+cmd_gh() {
+  gh_state
+  case $? in
+    0) echo "✓ gh: $("$GH" --version | head -1)"
+       echo "✓ GitHub にログイン済み: $("$GH" api user --jq .login 2>/dev/null)"
+       echo "  入っている組織: $("$GH" org list 2>/dev/null | tr '\n' ' ')"
+       return 0 ;;
+    1) echo "✓ gh: $("$GH" --version | head -1)"
+       echo "✗ GitHub にログインしていません → run.sh gh-login"
+       return 1 ;;
+    *) echo "✗ gh が入っていません → 人の了承を得て run.sh gh-install（またはブラウザで作る）"
+       return 2 ;;
+  esac
+}
+
+cmd_gh_install() {
+  if find_gh; then echo "✓ すでに入っています: $("$GH" --version | head -1)"; return 0; fi
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      if ! command -v winget >/dev/null 2>&1 && ! command -v winget.exe >/dev/null 2>&1; then
+        echo "✗ winget が見つかりません → https://cli.github.com/ から Windows 用のインストーラーを入れてください"
+        return 1
+      fi
+      echo "GitHub CLI（GitHub 公式）を入れます。画面に「変更を許可しますか」が出たら「はい」を押してください。"
+      winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements ;;
+    Darwin)
+      if ! command -v brew >/dev/null 2>&1; then
+        echo "✗ Homebrew がありません → https://cli.github.com/ から macOS 用を入れてください"
+        return 1
+      fi
+      brew install gh ;;
+    *)
+      echo "→ https://github.com/cli/cli#installation の手順で入れてください（この OS では自動で入れません）"
+      return 1 ;;
+  esac
+  if find_gh; then
+    echo "✓ 入りました: $("$GH" --version | head -1)"
+    echo "→ 次に run.sh gh-login"
+  else
+    echo "⚠ 入ったはずですが見つかりません。Claude のアプリを再起動してから、もう一度 run.sh gh を"
+    return 1
+  fi
+}
+
+cmd_gh_login() {
+  find_gh || { echo "✗ gh が入っていません → run.sh gh-install"; return 2; }
+  if "$GH" auth status -h github.com >/dev/null 2>&1; then
+    echo "✓ すでにログイン済み: $("$GH" api user --jq .login 2>/dev/null)"
+  else
+    echo "ブラウザでのログインを始めます。下に出る8桁のコードを、人が https://github.com/login/device に入れて承認してください。"
+    echo "（2段階認証のスマホが要ります。承認されるまで、このコマンドは待ち続けます）"
+    # Enter の入力待ちを飛ばすため改行を1つ渡す。トークンは gh が PC の中に保存し、ここには出さない
+    printf '\n' | "$GH" auth login --web -h github.com -p https --skip-ssh-key 2>&1 |
+      grep --line-buffered -v -i -E 'clipboard|xsel|xclip|termux|token' || true
+    "$GH" auth status -h github.com >/dev/null 2>&1 || { echo "✗ ログインできませんでした。もう一度 run.sh gh-login を"; return 1; }
+    echo "✓ ログインしました: $("$GH" api user --jq .login 2>/dev/null)"
+  fi
+  # git の push / pull でも同じログインを使う（ブラウザのログインが二重にならない）
+  "$GH" auth setup-git -h github.com >/dev/null 2>&1 && echo "✓ git も gh のログインを使うようにしました"
+}
+
+cmd_create() {
+  local slug="${1:-}" vis
+  case "$slug" in
+    */*) ;;
+    *) echo "使い方: run.sh create <組織>/<リポジトリ名>（例: example-co/sample-cafe）"; return 2 ;;
+  esac
+  case "$slug" in
+    */*/*|*[!A-Za-z0-9._/-]*|/*|*/)
+      echo "✗ 名前に使えるのは英数字・ハイフン・ピリオド・アンダーバーだけです: $slug"; return 2 ;;
+  esac
+  gh_state
+  case $? in
+    0) ;;
+    1) echo "✗ gh で GitHub にログインしていません → run.sh gh-login（またはブラウザで作る）"; return 3 ;;
+    *) echo "✗ gh が入っていません → ブラウザで作ってください（または run.sh gh-install）"; return 3 ;;
+  esac
+  if "$GH" repo view "$slug" >/dev/null 2>&1; then
+    echo "✗ すでに同じ名前のリポジトリがあります: https://github.com/$slug"
+    echo "  → 別の名前にするか、そのリポジトリを使うかを人が決めてください"
+    return 1
+  fi
+  # 公開では作らない（--private を外す変更をしないこと）
+  if ! "$GH" repo create "$slug" --private >/dev/null 2>&1; then
+    echo "✗ 作れませんでした。組織名の間違いか、組織でリポジトリを作る権限がない可能性があります"
+    echo "  → 組織の管理者に確かめるか、ブラウザで作ってください"
+    return 1
+  fi
+  vis="$("$GH" repo view "$slug" --json visibility --jq .visibility 2>/dev/null)"
+  if [ "$vis" != "PRIVATE" ]; then
+    echo "✗ 作ったリポジトリが非公開になっていません（${vis:-不明}）: https://github.com/$slug"
+    echo "  → push しないでください。人が GitHub の画面で Private に変えるか、削除してください"
+    return 1
+  fi
+  echo "✓ 非公開リポジトリを作りました: https://github.com/$slug"
+  echo "  URL: https://github.com/$slug.git"
 }
 
 # ---------------------------------------------------------------- template
@@ -405,7 +536,11 @@ case "${1:-}" in
   check)     shift; cmd_check "$@" ;;
   ok)        shift; cmd_ok "$@" ;;
   remote)    shift; cmd_remote "$@" ;;
+  gh)        shift; cmd_gh "$@" ;;
+  gh-install) shift; cmd_gh_install "$@" ;;
+  gh-login)  shift; cmd_gh_login "$@" ;;
+  create)    shift; cmd_create "$@" ;;
   *)
-    echo "使い方: run.sh preflight | template | ignore <パス>... | unignore <パス>... | check [--add | --cached] | ok <パス>... | remote <URL>"
+    echo "使い方: run.sh preflight | template | ignore <パス>... | unignore <パス>... | check [--add | --cached] | ok <パス>... | remote <URL> | gh | gh-install | gh-login | create <組織>/<名前>"
     exit 2 ;;
 esac
